@@ -4,10 +4,10 @@
 
 | Servicio | Enlace |
 |---|---|
-| 🖥️ **Aplicación web (Vercel)** | [VER MOTO STORE](https://TU-PROYECTO.vercel.app) |
-| ⚙️ **Backend / API (Render)** | [API MOTO STORE](https://TU-API.onrender.com) |
+| 🖥️ **Aplicación web (Vercel)** | [VER MOTO STORE](https://react-t3.vercel.app/) |
+| ⚙️ **Backend / API (Render)** | [API MOTO STORE](https://react-t3-9t1l.onrender.com/) |
 | 🗄️ **Base de datos (Neon)** | [Neon PostgreSQL](https://neon.tech/) |
-| 📁 **Repositorio GitHub** | [Ver código fuente](https://github.com/TU-USUARIO/TU-REPOSITORIO) |
+
 
 > **Nota:** Reemplaza las direcciones de ejemplo por las URL reales que te proporcionen Vercel, Render y GitHub.
 
