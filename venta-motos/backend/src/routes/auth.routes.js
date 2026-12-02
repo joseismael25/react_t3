@@ -3,10 +3,15 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
-import { query } from '../config/db.js';
+import { query, pool } from '../config/db.js';
 import { authenticate } from '../middleware/auth.js';
+import { getJwtSecret } from '../config/env.js';
 const router = Router();
-const makeToken = (u) => jwt.sign({ id:u.id, nombre:u.nombre, correo:u.correo, rol:u.rol }, process.env.JWT_SECRET, { expiresIn:'8h' });
+const makeToken = (u) => jwt.sign(
+  { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol },
+  getJwtSecret(),
+  { expiresIn: '8h' }
+);
 router.post('/register', async (req,res,next) => { try {
   const { nombre, correo, password } = req.body;
   if (!nombre?.trim() || !correo || !/^\S+@\S+\.\S+$/.test(correo) || !password || password.length < 8) return res.status(400).json({message:'Ingresa nombre, correo válido y contraseña de al menos 8 caracteres.'});
@@ -30,5 +35,18 @@ router.post('/forgot-password',async(req,res,next)=>{try{
     else console.warn('SMTP no configurado: se generó un token pero no se envió correo. Configura SMTP para activar el envío.');
   } res.json({message:'Si el correo está registrado y el servicio de correo está configurado, recibirás instrucciones.'});
 }catch(e){next(e);}});
-router.post('/reset-password',async(req,res,next)=>{try{const {token,password}=req.body;if(!token||!password||password.length<8)return res.status(400).json({message:'Token y contraseña de al menos 8 caracteres requeridos.'});const hash=crypto.createHash('sha256').update(token).digest('hex');const r=await query('SELECT * FROM recuperacion_password WHERE token_hash=$1 AND usado=FALSE AND expira_en>NOW()',[hash]);if(!r.rowCount)return res.status(400).json({message:'El enlace no es válido o expiró.'});const pw=await bcrypt.hash(password,12);await query('BEGIN');try{await query('UPDATE usuarios SET password_hash=$1 WHERE id=$2',[pw,r.rows[0].usuario_id]);await query('UPDATE recuperacion_password SET usado=TRUE WHERE id=$1',[r.rows[0].id]);await query('COMMIT');}catch(e){await query('ROLLBACK');throw e;}res.json({message:'Contraseña actualizada.'});}catch(e){next(e);}});
+router.post('/reset-password',async(req,res,next)=>{try{const {token,password}=req.body;if(!token||!password||password.length<8)return res.status(400).json({message:'Token y contraseña de al menos 8 caracteres requeridos.'});const hash=crypto.createHash('sha256').update(token).digest('hex');const r=await query('SELECT * FROM recuperacion_password WHERE token_hash=$1 AND usado=FALSE AND expira_en>NOW()',[hash]);if(!r.rowCount)return res.status(400).json({message:'El enlace no es válido o expiró.'});const pw=await bcrypt.hash(password,12);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE usuarios SET password_hash=$1 WHERE id=$2',[pw,r.rows[0].usuario_id]);
+    await client.query('UPDATE recuperacion_password SET usado=TRUE WHERE id=$1',[r.rows[0].id]);
+    await client.query('COMMIT');
+  } catch (transactionError) {
+    await client.query('ROLLBACK');
+    throw transactionError;
+  } finally {
+    client.release();
+  }
+  res.json({message:'Contraseña actualizada.'});}catch(e){next(e);}});
 export default router;

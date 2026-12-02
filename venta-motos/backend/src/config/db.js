@@ -1,8 +1,24 @@
+import 'dotenv/config';
 import pg from 'pg';
-import dotenv from 'dotenv';
-dotenv.config();
+
 const { Pool } = pg;
-if (!process.env.DATABASE_URL) throw new Error('Falta DATABASE_URL en backend/.env');
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : { rejectUnauthorized: false }, max: 10, idleTimeoutMillis: 30000 });
-pool.on('error', (err) => console.error('Error inesperado en PostgreSQL:', err.message));
-export async function query(text, params=[]) { return pool.query(text, params); }
+
+if (!process.env.DATABASE_URL?.trim()) {
+  throw new Error('Falta DATABASE_URL. Configúrala en backend/.env o en las variables de Render.');
+}
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false },
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+});
+
+pool.on('error', (error) => {
+  console.error('Error inesperado en PostgreSQL:', error.message);
+});
+
+export function query(text, params = []) {
+  return pool.query(text, params);
+}

@@ -1,8 +1,25 @@
 import jwt from 'jsonwebtoken';
-export function authenticate(req,res,next) {
-  const token = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null;
-  if (!token) return res.status(401).json({ message: 'Debes iniciar sesión.' });
-  try { req.user = jwt.verify(token, process.env.JWT_SECRET); next(); }
-  catch { return res.status(401).json({ message: 'Sesión inválida o expirada.' }); }
+import { getJwtSecret } from '../config/env.js';
+
+export function authenticate(req, res, next) {
+  const authorization = req.headers.authorization || '';
+  const token = authorization.startsWith('Bearer ')
+    ? authorization.slice(7).trim()
+    : null;
+
+  if (!token) {
+    return res.status(401).json({ message: 'Debes iniciar sesión.' });
+  }
+
+  try {
+    req.user = jwt.verify(token, getJwtSecret());
+    return next();
+  } catch (error) {
+    return res.status(401).json({ message: 'Sesión inválida o expirada.' });
+  }
 }
-export const allowRoles = (...roles) => (req,res,next) => roles.includes(req.user?.rol) ? next() : res.status(403).json({ message: 'No tienes permisos para esta acción.' });
+
+export const allowRoles = (...roles) => (req, res, next) => {
+  if (roles.includes(req.user?.rol)) return next();
+  return res.status(403).json({ message: 'No tienes permisos para esta acción.' });
+};
